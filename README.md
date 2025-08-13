@@ -49,33 +49,43 @@ on:
   workflow_dispatch:
 
 jobs:
-
   build:
-
     runs-on: ubuntu-latest
-
     steps:
-    - uses: actions/checkout@v4
-    - name: Set up Docker Buildx
-      uses: docker/setup-buildx-action@v2
+      - name: Checkout
+        uses: actions/checkout@v4
 
-    - name: Build the Docker image
-      run: |
-        docker build . --file cudagl/Dockerfile.ubuntu22.04 --tag xyliucd/cudagl:base-ubuntu-22.04
-        docker tag xyliucd/cudagl:base-ubuntu-22.04 xyliucd/cudagl:latest
-        
-    - name: Login to Docker Hub
-      uses: docker/login-action@v2
-      with:
-        username: ${{ secrets.DOCKER_HUB_USERNAME }}
-        password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: |
+            ${{ secrets.DOCKER_HUB_USERNAME }}/cudagl
+          tags: |
+            type=raw,value=base-ubuntu-22.04
+            type=raw,value=latest
 
-    - name: Push Docker image to Docker Hub
-      run: |
-        docker push xyliucd/cudagl:latest
-        docker push xyliucd/cudagl:base-ubuntu-22.04
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Login to DockerHub
+        uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_ACCESS_TOKEN }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          file: cudagl/Dockerfile.ubuntu22.04
+          context: .
+          platforms: |
+            linux/amd64
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
 ```
-将`Workflow`第一行的`name`改成自定义的名称，同时将`Build the Docker image`和`Push Docker image to Docker Hub`字段改成自己的镜像即可。
+将`Workflow`第一行的`name`改成自定义的名称，同时将`Docker meta`字段改成自己的镜像名即可。
 
 ## 2.4 手动运行Action
 设置好以后，通过`Actions`页面点击创建好的`Workflow名称`，如图选择`Run workflow`，即可构建镜像并自动推送到Docker Hub上去：
